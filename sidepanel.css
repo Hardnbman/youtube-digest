@@ -888,16 +888,16 @@ body {
   font-weight: 600;
 }
 
-/* 练习模式：隐藏翻译，点击揭示 */
-.practice-mode .transcript-translation {
+/* 练习模式：隐藏英文原文，点击揭示 */
+.practice-mode .practice-hidden {
   display: none;
 }
 
-.practice-mode .practice-revealed .transcript-translation {
+.practice-mode .practice-revealed .practice-hidden {
   display: block;
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px dashed var(--border);
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--border);
   animation: fadeIn 0.3s ease;
 }
 

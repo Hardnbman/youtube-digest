@@ -2650,9 +2650,9 @@ function renderTranscriptSegmentContent(segment, mode, translated, error) {
     return `<span class="transcript-copy"><span class="transcript-original">${original}</span><span class="transcript-translation ${translated ? "" : error ? "translation-error" : "translation-pending"}">${translationHtml}</span></span>`;
   }
 
-  // 练习模式：显示英文，中文翻译默认隐藏（通过 CSS class 控制）
+  // 练习模式：显示中文，隐藏英文原文（点击揭示）
   if (mode === "practice") {
-    return `<span class="transcript-copy"><span class="transcript-original">${original}</span><span class="transcript-translation practice-hidden ${translated ? "" : error ? "translation-error" : "translation-pending"}">${translationHtml}</span></span>`;
+    return `<span class="transcript-copy"><span class="transcript-original practice-hidden">${original}</span><span class="transcript-translation ${translated ? "" : error ? "translation-error" : "translation-pending"}">${translationHtml}</span></span>`;
   }
 
   return `<span class="transcript-copy"><span class="transcript-translation ${translated ? "" : error ? "translation-error" : "translation-pending"}">${translationHtml}</span></span>`;
