@@ -2310,15 +2310,20 @@ async function playbackTrackingTick() {
 
     let currentTime = result.response.currentTime || 0;
 
+    // 检测是否发生了 seek（时间跳跃超过 10 秒）
+    const timeDelta = Math.abs(currentTime - lastKnownPlaybackTime);
+    const isSeeking = timeDelta > 10;
+
     // 广告期间 currentTime 可能回到 0 或大幅回退，此时保持上次有效时间
-    // 如果时间回退超过 5 秒，认为是广告干扰，忽略这次更新
-    if (currentTime < lastKnownPlaybackTime - 5) {
+    // 如果时间回退超过 5 秒且不是 seek 操作，认为是广告干扰，忽略这次更新
+    if (currentTime < lastKnownPlaybackTime - 5 && !isSeeking) {
       currentTime = lastKnownPlaybackTime;
     } else {
       lastKnownPlaybackTime = currentTime;
     }
 
-    highlightActiveEntry(currentTime);
+    // seek 操作时强制滚动到对应位置，即使 autoScroll 被禁用
+    highlightActiveEntry(currentTime, isSeeking);
   } catch (error) {
     // 静默忽略 —— YouTube 标签页可能已关闭或导航离开
   }
@@ -2344,11 +2349,12 @@ function scrollToActiveEntry() {
 
 /**
  * Finds the transcript entry matching the current playback time,
- * highlights it, and scrolls to it (if auto-scroll is enabled).
+ * highlights it, and scrolls to it (if auto-scroll is enabled or forceScroll).
  *
  * @param {number} currentSeconds - Current video playback time in seconds
+ * @param {boolean} forceScroll - 强制滚动（用于 seek 操作）
  */
-function highlightActiveEntry(currentSeconds) {
+function highlightActiveEntry(currentSeconds, forceScroll = false) {
   const transcriptList = document.getElementById("transcriptList");
   if (!transcriptList) return;
 
@@ -2371,15 +2377,17 @@ function highlightActiveEntry(currentSeconds) {
 
   if (!activeEntry) return;
 
-  // Skip if this entry is already highlighted (no DOM thrashing)
-  if (activeEntry.classList.contains("active-playback")) return;
+  const isAlreadyHighlighted = activeEntry.classList.contains("active-playback");
 
-  // Remove old highlight, add new one
-  entries.forEach((e) => e.classList.remove("active-playback"));
-  activeEntry.classList.add("active-playback");
+  // Skip highlight update if already highlighted (no DOM thrashing)
+  if (!isAlreadyHighlighted) {
+    // Remove old highlight, add new one
+    entries.forEach((e) => e.classList.remove("active-playback"));
+    activeEntry.classList.add("active-playback");
+  }
 
-  // Only scroll if auto-scroll is enabled
-  if (autoScrollEnabled) {
+  // 滚动条件：autoScroll 开启，或者 seek 操作强制滚动
+  if (autoScrollEnabled || forceScroll) {
     lastAutoScrollTime = Date.now();
     activeEntry.scrollIntoView({ behavior: "smooth", block: "center" });
   }
