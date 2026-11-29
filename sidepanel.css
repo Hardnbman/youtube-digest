@@ -752,7 +752,7 @@ body {
 
 .transcript-text {
   font-family: var(--font-reading);
-  font-size: 13.5px;
+  font-size: 15px;
   color: var(--text-secondary);
   line-height: 1.55;
 }
@@ -760,6 +760,8 @@ body {
 .transcript-copy {
   min-width: 0;
   flex: 1;
+  font-size: 15px;
+  line-height: 1.55;
 }
 
 .transcript-original,
