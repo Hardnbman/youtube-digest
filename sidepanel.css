@@ -888,6 +888,25 @@ body {
   font-weight: 600;
 }
 
+/* 练习模式：隐藏翻译，点击揭示 */
+.practice-mode .transcript-translation {
+  display: none;
+}
+
+.practice-mode .practice-revealed .transcript-translation {
+  display: block;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+  animation: fadeIn 0.3s ease;
+}
+
+/* 已揭示的条目有视觉反馈 */
+.practice-mode .practice-revealed {
+  background: var(--accent-dim);
+  border-left: 3px solid var(--accent);
+}
+
 /* Follow playback button — floating pill */
 .follow-playback-btn {
   position: fixed;

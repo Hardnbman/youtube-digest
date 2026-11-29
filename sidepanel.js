@@ -34,7 +34,7 @@ let errorAction = null;
 // aligned bilingual view across Transcript, Overview, and Notes.
 let currentTranscriptMode = "original";
 const DISPLAY_LANGUAGE_MODE_KEY = "ytd_display_language_modes_by_video";
-const DISPLAY_LANGUAGE_MODES = new Set(["original", "zh", "bilingual"]);
+const DISPLAY_LANGUAGE_MODES = new Set(["original", "zh", "bilingual", "practice"]);
 let translationGeneration = 0; // Invalidates responses from older UI modes/videos.
 let translationWorkCount = 0;
 let transcriptScrollObserver = null;
@@ -1059,6 +1059,28 @@ function seekFromTranscriptEntryClick(event, seconds) {
   }
 
   seekTo(seconds);
+}
+
+/**
+ * 练习模式点击处理：
+ * - 第一次点击：揭示中文翻译（添加 practice-revealed class）
+ * - 已揭示后点击：跳转到对应时间
+ */
+function handlePracticeEntryClick(event, entry, seconds) {
+  if (hasNonCollapsedTextSelection()) {
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
+
+  if (!entry.classList.contains("practice-revealed")) {
+    // 第一次点击：揭示翻译
+    entry.classList.add("practice-revealed");
+    event.stopPropagation();
+  } else {
+    // 已揭示，正常跳转
+    seekTo(seconds);
+  }
 }
 
 function renderTranscript() {
@@ -2628,6 +2650,11 @@ function renderTranscriptSegmentContent(segment, mode, translated, error) {
     return `<span class="transcript-copy"><span class="transcript-original">${original}</span><span class="transcript-translation ${translated ? "" : error ? "translation-error" : "translation-pending"}">${translationHtml}</span></span>`;
   }
 
+  // 练习模式：显示英文，中文翻译默认隐藏（通过 CSS class 控制）
+  if (mode === "practice") {
+    return `<span class="transcript-copy"><span class="transcript-original">${original}</span><span class="transcript-translation practice-hidden ${translated ? "" : error ? "translation-error" : "translation-pending"}">${translationHtml}</span></span>`;
+  }
+
   return `<span class="transcript-copy"><span class="transcript-translation ${translated ? "" : error ? "translation-error" : "translation-pending"}">${translationHtml}</span></span>`;
 }
 
@@ -2635,6 +2662,9 @@ function renderTranscriptModeRows(segments, mode) {
   const transcriptList = document.getElementById("transcriptList");
   if (!transcriptList) return [];
   transcriptList.innerHTML = "";
+
+  // 练习模式：给容器添加 class 用于 CSS 控制
+  transcriptList.classList.toggle("practice-mode", mode === "practice");
 
   const existingBadge = document.getElementById("transcriptSourceBadge");
   if (existingBadge) existingBadge.remove();
@@ -2657,9 +2687,16 @@ function renderTranscriptModeRows(segments, mode) {
       <span class="transcript-time">${timestamp}</span>
       ${renderTranscriptSegmentContent(segment, mode, cached, "")}
     `;
-    div.addEventListener("click", (event) =>
-      seekFromTranscriptEntryClick(event, segment.start),
-    );
+    // 练习模式使用特殊点击处理：第一次点击揭示翻译，再次点击跳转
+    if (mode === "practice") {
+      div.addEventListener("click", (event) =>
+        handlePracticeEntryClick(event, div, segment.start),
+      );
+    } else {
+      div.addEventListener("click", (event) =>
+        seekFromTranscriptEntryClick(event, segment.start),
+      );
+    }
     transcriptList.appendChild(div);
     rows.push(div);
   });
