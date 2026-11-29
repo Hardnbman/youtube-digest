@@ -2389,7 +2389,9 @@ function highlightActiveEntry(currentSeconds, forceScroll = false) {
   // 滚动条件：autoScroll 开启，或者 seek 操作强制滚动
   if (autoScrollEnabled || forceScroll) {
     lastAutoScrollTime = Date.now();
-    activeEntry.scrollIntoView({ behavior: "smooth", block: "center" });
+    // seek 时使用即时滚动避免动画叠加，正常播放用平滑滚动
+    const scrollBehavior = forceScroll ? "instant" : "smooth";
+    activeEntry.scrollIntoView({ behavior: scrollBehavior, block: "center" });
   }
 }
 
