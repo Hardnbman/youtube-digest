@@ -139,8 +139,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.action === "getCurrentTime") {
-    // Return the current video playback time (used by auto-scroll)
-    const video = document.querySelector("video.html5-main-video");
+    // 查找主视频元素（广告期间可能被遮盖，需要尝试多个选择器）
+    const video = document.querySelector("video.html5-main-video")
+      || document.querySelector("video.video-stream.html5-main-video")
+      || document.querySelector("#movie_player video");
     sendResponse({
       currentTime: video ? Math.floor(video.currentTime) : 0,
       paused: video ? video.paused : true,

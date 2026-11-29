@@ -98,6 +98,7 @@ function sendTranslationMessage(message) {
 let autoScrollEnabled = true; // True = scroll transcript to follow video playback
 let autoScrollInterval = null; // setInterval ID for polling video time
 let lastAutoScrollTime = 0; // Timestamp of last programmatic scroll (ignores scroll events within 1s)
+let lastKnownPlaybackTime = 0; // 上次有效的播放时间（用于过滤广告导致的时间跳变）
 
 // --- Transcript reading position state ---
 // Session storage survives a side panel close but clears when Chrome closes.
@@ -2261,6 +2262,7 @@ function stopPlaybackTracking() {
   }
   autoScrollEnabled = true; // Reset for next time
   lastAutoScrollTime = 0;
+  lastKnownPlaybackTime = 0; // 重置播放时间跟踪
   document.getElementById("followPlaybackBtn").style.display = "none";
 
   // Remove active highlights
@@ -2284,10 +2286,19 @@ async function playbackTrackingTick() {
 
     if (!result.success || !result.response) return;
 
-    const currentTime = result.response.currentTime || 0;
+    let currentTime = result.response.currentTime || 0;
+
+    // 广告期间 currentTime 可能回到 0 或大幅回退，此时保持上次有效时间
+    // 如果时间回退超过 5 秒，认为是广告干扰，忽略这次更新
+    if (currentTime < lastKnownPlaybackTime - 5) {
+      currentTime = lastKnownPlaybackTime;
+    } else {
+      lastKnownPlaybackTime = currentTime;
+    }
+
     highlightActiveEntry(currentTime);
   } catch (error) {
-    // Silently ignore — YouTube tab might be closed or navigated away
+    // 静默忽略 —— YouTube 标签页可能已关闭或导航离开
   }
 }
 
