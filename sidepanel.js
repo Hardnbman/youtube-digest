@@ -99,6 +99,7 @@ let autoScrollEnabled = true; // True = scroll transcript to follow video playba
 let autoScrollInterval = null; // setInterval ID for polling video time
 let lastAutoScrollTime = 0; // Timestamp of last programmatic scroll (ignores scroll events within 1s)
 let lastKnownPlaybackTime = 0; // 上次有效的播放时间（用于过滤广告导致的时间跳变）
+let isVideoCurrentlyPaused = false; // 视频当前是否暂停（用于暂停时不改变 autoScrollEnabled）
 
 // --- Transcript reading position state ---
 // Session storage survives a side panel close but clears when Chrome closes.
@@ -2285,6 +2286,7 @@ function stopPlaybackTracking() {
   autoScrollEnabled = true; // Reset for next time
   lastAutoScrollTime = 0;
   lastKnownPlaybackTime = 0; // 重置播放时间跟踪
+  isVideoCurrentlyPaused = false; // 重置暂停状态
   document.getElementById("followPlaybackBtn").style.display = "none";
 
   // Remove active highlights
@@ -2301,6 +2303,10 @@ function stopPlaybackTracking() {
  */
 async function playbackTrackingTick() {
   try {
+    // 在 await 之前更新时间戳，创建"保护期"
+    // 避免 await 期间的 scroll 事件被误判为手动滚动
+    lastAutoScrollTime = Date.now();
+
     const result = await chrome.runtime.sendMessage({
       action: "relayToContent",
       payload: { action: "getCurrentTime" },
@@ -2309,6 +2315,8 @@ async function playbackTrackingTick() {
     if (!result.success || !result.response) return;
 
     let currentTime = result.response.currentTime || 0;
+    const isPaused = result.response.paused === true;
+    isVideoCurrentlyPaused = isPaused; // 更新全局暂停状态
 
     // 检测是否发生了 seek（时间跳跃超过 10 秒）
     const timeDelta = Math.abs(currentTime - lastKnownPlaybackTime);
@@ -2323,7 +2331,8 @@ async function playbackTrackingTick() {
     }
 
     // seek 操作时强制滚动到对应位置，即使 autoScroll 被禁用
-    highlightActiveEntry(currentTime, isSeeking);
+    // 暂停时跳过滚动，避免不必要的 DOM 操作和潜在的 scroll 事件误判
+    highlightActiveEntry(currentTime, isSeeking, isPaused);
   } catch (error) {
     // 静默忽略 —— YouTube 标签页可能已关闭或导航离开
   }
@@ -2343,7 +2352,8 @@ function scrollToActiveEntry() {
   if (!activeEntry) return false;
 
   lastAutoScrollTime = Date.now();
-  activeEntry.scrollIntoView({ behavior: "smooth", block: "center" });
+  // 使用 instant 避免平滑滚动的延迟 scroll 事件被误判为手动滚动
+  activeEntry.scrollIntoView({ behavior: "instant", block: "center" });
   return true;
 }
 
@@ -2353,8 +2363,9 @@ function scrollToActiveEntry() {
  *
  * @param {number} currentSeconds - Current video playback time in seconds
  * @param {boolean} forceScroll - 强制滚动（用于 seek 操作）
+ * @param {boolean} isPaused - 视频是否暂停，暂停时跳过滚动避免误判
  */
-function highlightActiveEntry(currentSeconds, forceScroll = false) {
+function highlightActiveEntry(currentSeconds, forceScroll = false, isPaused = false) {
   const transcriptList = document.getElementById("transcriptList");
   if (!transcriptList) return;
 
@@ -2379,19 +2390,24 @@ function highlightActiveEntry(currentSeconds, forceScroll = false) {
 
   const isAlreadyHighlighted = activeEntry.classList.contains("active-playback");
 
+  // 播放中时持续更新时间戳，避免意外滚动被误判为手动滚动
+  // 即使不需要滚动（同一 30 秒区间），也要保持时间戳新鲜
+  if (!isPaused) {
+    lastAutoScrollTime = Date.now();
+  }
+
   // Skip highlight update if already highlighted (no DOM thrashing)
   if (!isAlreadyHighlighted) {
     // Remove old highlight, add new one
     entries.forEach((e) => e.classList.remove("active-playback"));
     activeEntry.classList.add("active-playback");
-  }
 
-  // 滚动条件：autoScroll 开启，或者 seek 操作强制滚动
-  if (autoScrollEnabled || forceScroll) {
-    lastAutoScrollTime = Date.now();
-    // seek 时使用即时滚动避免动画叠加，正常播放用平滑滚动
-    const scrollBehavior = forceScroll ? "instant" : "smooth";
-    activeEntry.scrollIntoView({ behavior: scrollBehavior, block: "center" });
+    // 只在高亮变化时滚动，避免不必要的 DOM 操作
+    // 暂停时跳过滚动
+    if (autoScrollEnabled || forceScroll) {
+      // 使用 instant 避免平滑滚动的延迟 scroll 事件被误判为手动滚动
+      activeEntry.scrollIntoView({ behavior: "instant", block: "center" });
+    }
   }
 }
 
@@ -2402,6 +2418,9 @@ function highlightActiveEntry(currentSeconds, forceScroll = false) {
  */
 function onContentAreaScroll() {
   scheduleTranscriptViewStateSave();
+
+  // 视频暂停时不改变自动滚动状态，避免暂停期间的滚动影响播放时的跟随
+  if (isVideoCurrentlyPaused) return;
 
   // Ignore scroll events within 1 second of a programmatic scroll
   // (smooth scroll animations can last longer than a simple boolean flag)
