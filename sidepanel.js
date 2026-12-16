@@ -2896,6 +2896,10 @@ async function translateTranscript() {
   if (transcriptScrollObserver) transcriptScrollObserver.disconnect();
 
   const rows = renderTranscriptModeRows(segments, mode);
+
+  // 启动播放跟踪以启用自动滚动（与 renderTranscript 保持一致）
+  startPlaybackTracking();
+
   const queue = [];
   const queued = new Set();
   let processing = false;
